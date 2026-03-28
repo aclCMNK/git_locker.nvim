@@ -3,18 +3,28 @@ local M = {}
 
 -- Suppression state for noisy deprecation messages (sign_define)
 local suppression_count = 0
-local orig_notify, orig_err_writeln, orig_echo
+local orig_notify, orig_err_writeln
+
+local function append_log(line)
+    pcall(function()
+        local path = vim.fn.expand('~/.cache/git_locker_debug.log')
+        local f, err = io.open(path, 'a')
+        if not f then return end
+        f:write(tostring(line) .. '\n')
+        f:close()
+    end)
+end
 
 local function start_suppression()
     if suppression_count == 0 then
         orig_notify = vim.notify
         orig_err_writeln = vim.api.nvim_err_writeln
-        orig_echo = vim.api.nvim_echo
 
         vim.notify = function(msg, level, opts)
             if type(msg) == 'string' then
                 local s = msg:lower()
                 if s:match('sign[_-]?define') or s:match('defining diagnostic signs') then
+                    append_log('SUPPRESSED_NOTIFY '..tostring(msg)..' '..os.time())
                     return
                 end
             end
@@ -25,26 +35,11 @@ local function start_suppression()
             if type(msg) == 'string' then
                 local s = msg:lower()
                 if s:match('sign[_-]?define') or s:match('defining diagnostic signs') then
+                    append_log('SUPPRESSED_ERRWRITELN '..tostring(msg)..' '..os.time())
                     return
                 end
             end
             return orig_err_writeln(msg)
-        end
-
-        vim.api.nvim_echo = function(msg_chunks, history, opts)
-            local s = ''
-            if type(msg_chunks) == 'string' then
-                s = msg_chunks
-            else
-                for _, v in ipairs(msg_chunks) do
-                    s = s .. tostring(v[1] or '')
-                end
-            end
-            local lower = s:lower()
-            if lower:match('sign[_-]?define') or lower:match('defining diagnostic signs') then
-                return
-            end
-            return orig_echo(msg_chunks, history, opts)
         end
     end
     suppression_count = suppression_count + 1
@@ -52,10 +47,10 @@ end
 
 local function stop_suppression()
     suppression_count = math.max(0, suppression_count - 1)
+    append_log('STOP_SUPPRESSION '..os.time())
     if suppression_count == 0 then
         if orig_notify then vim.notify = orig_notify end
         if orig_err_writeln then vim.api.nvim_err_writeln = orig_err_writeln end
-        if orig_echo then vim.api.nvim_echo = orig_echo end
     end
 end
 
@@ -105,6 +100,7 @@ function M.pick(opts)
     -- Ensure the callback is always scheduled on the main loop to avoid
     -- opening UI (vim.ui.input/select) from non-main contexts.
     local function safe_on_choice(choice)
+        append_log('SAFE_ON_CHOICE_ENTER '..tostring(choice)..' '..os.time())
         -- restore any suppressed notifications as soon as a choice is made
         stop_suppression()
         if opts.on_choice and type(opts.on_choice) == 'function' then
@@ -114,6 +110,7 @@ function M.pick(opts)
 
     -- Start suppression while we invoke picker backends so deprecation
     -- messages about sign_define don't interrupt vim.ui.input/select.
+    append_log('START_SUPPRESSION '..os.time())
     start_suppression()
     -- Ensure suppression does not stay forever if backend never responds
     pcall(vim.defer_fn, stop_suppression, 2000)
