@@ -117,7 +117,23 @@ function M.protect_buffer(branch, level, bufnr, workdir)
     vim.api.nvim_buf_set_option(bufnr, 'readonly', true)
     vim.api.nvim_buf_set_option(bufnr, 'modifiable', false)
     local ui = require('git_locker.ui')
-    ui.apply_background(cfg.colors.protected_bg)
+    -- compute blended color from Normal fg/bg and apply as a GitLockerProtected highlight
+    local fg_int, bg_int = ui.get_normal_hl()
+    local blended_hex = ui.blend_colors(fg_int, bg_int, 0.6)
+    ui.ensure_gitlocker_protected_highlight(blended_hex)
+
+    -- apply per-window winhighlight and save previous values
+    M.buffer_state[bufnr].prev_winhigh = M.buffer_state[bufnr].prev_winhigh or {}
+    local wins = vim.fn.win_findbuf(bufnr)
+    for _, win in ipairs(wins) do
+      local ok_win = pcall(vim.api.nvim_win_is_valid, win)
+      if ok_win and vim.api.nvim_win_is_valid(win) then
+        local prev = vim.api.nvim_win_get_option(win, 'winhighlight') or ''
+        M.buffer_state[bufnr].prev_winhigh[win] = prev
+        -- set Normal:GitLockerProtected (replace existing Normal mapping)
+        pcall(vim.api.nvim_win_set_option, win, 'winhighlight', 'Normal:GitLockerProtected')
+      end
+    end
     
     ui.notify(
       string.format(
@@ -172,7 +188,19 @@ function M.unlock_buffer(bufnr, workdir)
   
   -- Restaurar color normal
   local ui = require('git_locker.ui')
-  ui.apply_background(cfg.colors.normal_bg)
+  -- restore per-window winhighlight if we saved it
+  local prevs = M.buffer_state[bufnr] and M.buffer_state[bufnr].prev_winhigh
+  if prevs then
+    for win, prev in pairs(prevs) do
+      if pcall(vim.api.nvim_win_is_valid, win) and vim.api.nvim_win_is_valid(win) then
+        pcall(vim.api.nvim_win_set_option, win, 'winhighlight', prev or '')
+      end
+    end
+  end
+
+  if M.buffer_state[bufnr] then
+    M.buffer_state[bufnr].prev_winhigh = nil
+  end
 end
 
 -- Verifica si el buffer especificado está protegido
