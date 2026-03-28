@@ -108,12 +108,12 @@ function M.show_protection_menu(branch, workdir)
 	local cfg = config.get()
 
 	local options = {
-		'🌿 Crear nueva branch y cambiar a ella',
-		'📋 Cambiar a una branch existente',
+		'󱓊  Crear nueva branch y cambiar a ella',
+		'󱓎  Cambiar a una branch existente',
 	}
 
 	if cfg.allow_force_unlock then
-		table.insert(options, '🔓 Desbloquear temporalmente (no recomendado)')
+		table.insert(options, '  Desbloquear temporalmente (no recomendado)')
 	end
 
 	table.insert(options, '↩️ Volver a editor') -- NUEVA OPCIÓN
