@@ -88,16 +88,16 @@ function M.show_protection_menu(branch, workdir)
         end
 
         if choice:match('Crear nueva branch') then
-            M.prompt_new_branch(workdir) -- Pasar workdir
+            vim.schedule(function() M.prompt_new_branch(workdir) end)
         elseif choice:match('Cambiar a una branch') then
-            M.prompt_switch_branch(workdir) -- Pasar workdir
+            vim.schedule(function() M.prompt_switch_branch(workdir) end)
         elseif choice:match('Desbloquear temporalmente') then
-            M.force_unlock()
+            vim.schedule(function() M.force_unlock() end)
         elseif choice:match('Volver a editor') then
             -- Simplemente regresar al editor (no hacer nada)
             return
         elseif choice:match('Cerrar archivo') then
-            vim.cmd('bd')
+            vim.schedule(function() vim.cmd('bd') end)
         end
     end
 

@@ -44,13 +44,23 @@ function M.pick(opts)
     opts = opts or {}
     opts.items = opts.items or {}
 
+    -- Ensure the callback is always scheduled on the main loop to avoid
+    -- opening UI (vim.ui.input/select) from non-main contexts.
+    local function safe_on_choice(choice)
+        if opts.on_choice and type(opts.on_choice) == 'function' then
+            vim.schedule(function() pcall(opts.on_choice, choice) end)
+        end
+    end
+
     -- Attempt snaks first
     local snaks = try_require('snaks')
     if snaks then
         for _, fname in ipairs({ 'pick', 'select', 'picker' }) do
             local f = snaks[fname]
             if f then
-                local ok, _ = pcall(try_backend_func, f, opts)
+                -- Provide a safe opts table so backends receive the scheduled callback
+                local safe_opts = { items = opts.items, prompt = opts.prompt, on_choice = safe_on_choice }
+                local ok, _ = pcall(try_backend_func, f, safe_opts)
                 if ok then
                     return true
                 end
@@ -58,7 +68,7 @@ function M.pick(opts)
         end
         -- some snaks variants expose a module function callable directly
         if type(snaks) == 'function' then
-            local ok, _ = pcall(snaks, opts.items, { prompt = opts.prompt, on_choice = opts.on_choice })
+            local ok, _ = pcall(snaks, opts.items, { prompt = opts.prompt, on_choice = safe_on_choice })
             if ok then return true end
         end
     end
@@ -71,7 +81,8 @@ function M.pick(opts)
             for _, fname in ipairs({ 'fzf_exec', 'run', 'fzf', 'select' }) do
                 local f = fzf[fname]
                 if f then
-                    local ok, _ = pcall(try_backend_func, f, opts)
+                    local safe_opts = { items = opts.items, prompt = opts.prompt, on_choice = safe_on_choice }
+                    local ok, _ = pcall(try_backend_func, f, safe_opts)
                     if ok then
                         return true
                     end
@@ -80,7 +91,7 @@ function M.pick(opts)
 
             -- some wrappers accept a single call like fzf(opts)
             if type(fzf) == 'function' then
-                local ok, _ = pcall(fzf, opts.items, { prompt = opts.prompt, on_choice = opts.on_choice })
+                local ok, _ = pcall(fzf, opts.items, { prompt = opts.prompt, on_choice = safe_on_choice })
                 if ok then return true end
             end
         end
@@ -89,9 +100,7 @@ function M.pick(opts)
     -- Fallback to vim.ui.select
     local ok, res = pcall(function()
         vim.ui.select(opts.items, { prompt = opts.prompt }, function(choice)
-            if opts.on_choice and type(opts.on_choice) == 'function' then
-                pcall(opts.on_choice, choice)
-            end
+            safe_on_choice(choice)
         end)
     end)
 
