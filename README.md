@@ -1,27 +1,27 @@
 # 🔒 Git Locker
 
-Plugin de Neovim que protege automáticamente branches principales (main, master, develop, etc.) bloqueando la edición de archivos para evitar cambios accidentales.
+A Neovim plugin that automatically protects main branches (main, master, develop, etc.) by locking file editing to prevent accidental changes.
 
-## ✨ Características
+## ✨ Features
 
-- 🔐 **Protección automática** de branches configurables
-- 🎨 **Alertas visuales** (cambio de color de fondo)
-- 🔔 **Notificaciones** claras cuando estás en branch protegida
-- 🌿 **Creación rápida de branches** desde Neovim
-- 🔄 **Cambio de branch** sin salir del editor
-- 📊 **Integración con Lualine** (y otras statuslines)
-- ⚙️ **Altamente configurable**
+- 🔐 **Automatic protection** of configurable branches
+- 🎨 **Visual alerts** (background color change)
+- 🔔 **Clear notifications** when you're on a protected branch
+- 🌿 **Quick branch creation** from within Neovim
+- 🔄 **Branch switching** without leaving the editor
+- 📊 **Lualine integration** (and other statuslines)
+- ⚙️ **Highly configurable**
 
-## 📦 Instalación
+## 📦 Installation
 
-### Con lazy.nvim
+### With lazy.nvim
 
 ```lua
 {
-  dir = '~/.config/nvim_plugs/git_locker',
+  'aclCMNK/git_locker.nvim',
   config = function()
     require('git_locker').setup({
-      -- Configuración opcional (estos son los defaults)
+      -- Optional config (these are the defaults)
       protected_branches = { 'main', 'master', 'develop', 'staging', 'production' },
       protection_level = 'strict',  -- 'strict', 'warning', 'interactive'
       branch_prefix = 'ask',         -- 'ask', 'feature/', ''
@@ -35,54 +35,54 @@ Plugin de Neovim que protege automáticamente branches principales (main, master
 }
 ```
 
-### Con Packer
+### With Packer
 
 ```lua
 use {
-  '~/.config/nvim_plugs/git_locker',
+  'aclCMNK/git_locker.nvim',
   config = function()
     require('git_locker').setup()
   end,
 }
 ```
 
-### Manual (sin plugin manager)
+### Manual (without a plugin manager)
 
-Agregá esto a tu `init.lua`:
+Add this to your `init.lua`:
 
 ```lua
-vim.opt.runtimepath:append('~/.config/nvim_plugs/git_locker')
+vim.opt.runtimepath:append('git_locker')
 
 require('git_locker').setup({
-  -- Tu configuración aquí
+  -- Your config here
 })
 ```
 
-## 🎯 Uso
+## 🎯 Usage
 
-### Comportamiento Automático
+### Automatic Behavior
 
-Cuando abrís un archivo en una branch protegida:
+When you open a file on a protected branch:
 
-1. El archivo se vuelve **read-only**
-2. El fondo cambia a **rojo** (#5a0000)
-3. Aparece una **notificación** de advertencia
-4. Se muestra un **menú interactivo** con opciones:
-   - 🌿 Crear nueva branch
-   - 📋 Cambiar a branch existente
-   - 🔓 Desbloquear temporalmente
-   - ❌ Cerrar archivo
+1. The file becomes **read-only**
+2. The background changes to **red** (#5a0000)
+3. A **warning notification** appears
+4. An **interactive menu** is shown with options:
+   - 🌿 Create a new branch
+   - 📋 Switch to an existing branch
+   - 🔓 Temporarily unlock
+   - ❌ Close file
 
-### Comandos Disponibles
+### Available Commands
 
-| Comando | Descripción |
+| Command | Description |
 |---------|-------------|
-| `:GitSwitchBranch` | Cambiar a otra branch existente |
-| `:GitNewBranch [nombre]` | Crear y cambiar a nueva branch |
-| `:GitForceUnlock` | Desbloquear buffer protegido (no recomendado) |
-| `:GitLockerStatus` | Ver estado actual (branch, protección) |
+| `:GitSwitchBranch` | Switch to another existing branch |
+| `:GitNewBranch [name]` | Create and switch to a new branch |
+| `:GitForceUnlock` | Unlock a protected buffer (not recommended) |
+| `:GitLockerStatus` | View current status (branch, protection) |
 
-### Integración con Lualine
+### Lualine Integration
 
 ```lua
 require('lualine').setup {
@@ -94,44 +94,44 @@ require('lualine').setup {
 }
 ```
 
-Esto mostrará:
-- 🔒 en **rojo** cuando estás en branch protegida
-- 🌿 en **verde** cuando estás en branch normal
+This will show:
+- 🔒 in **red** when you're on a protected branch
+- 🌿 in **green** when you're on a normal branch
 
-## ⚙️ Configuración
+## ⚙️ Configuration
 
-### Opciones Disponibles
+### Available Options
 
 ```lua
 require('git_locker').setup({
-  -- Branches que se protegerán automáticamente
+  -- Branches that will be automatically protected
   protected_branches = { 'main', 'master', 'develop', 'staging', 'production' },
   
-  -- Nivel de protección:
-  -- 'strict': Bloquea completamente, muestra menú
-  -- 'warning': Solo advierte, permite editar
-  -- 'interactive': Pregunta qué hacer cada vez
+  -- Protection level:
+  -- 'strict': Fully locks, shows menu
+  -- 'warning': Only warns, allows editing
+  -- 'interactive': Asks what to do each time
   protection_level = 'strict',
   
-  -- Prefijo para branches nuevas:
-  -- 'ask': Pregunta cada vez (feature/, bugfix/, etc)
-  -- 'feature/': Usa este prefijo siempre
-  -- '': Sin prefijo
+  -- Prefix for new branches:
+  -- 'ask': Asks each time (feature/, bugfix/, etc.)
+  -- 'feature/': Always uses this prefix
+  -- '': No prefix
   branch_prefix = 'ask',
   
-  -- Colores de fondo
+  -- Background colors
   colors = {
-    protected_bg = '#5a0000',  -- Branch protegida
-    warning_bg = '#3a3a00',     -- Modo warning
-    normal_bg = 'NONE',         -- Normal
+    protected_bg = '#5a0000',  -- Protected branch
+    warning_bg = '#3a3a00',    -- Warning mode
+    normal_bg = 'NONE',        -- Normal
   },
   
-  -- Comportamiento
-  auto_check = true,              -- Auto-checkear al abrir buffers
-  show_notifications = true,      -- Mostrar notificaciones
-  allow_force_unlock = true,      -- Permitir desbloqueo forzado
+  -- Behavior
+  auto_check = true,              -- Auto-check when opening buffers
+  show_notifications = true,      -- Show notifications
+  allow_force_unlock = true,      -- Allow force unlock
   
-  -- Nombres de comandos personalizados
+  -- Custom command names
   commands = {
     switch_branch = 'GitSwitchBranch',
     new_branch = 'GitNewBranch',
@@ -152,62 +152,62 @@ require('git_locker').setup({
 })
 ```
 
-## 🔧 API Avanzada
+## 🔧 Advanced API
 
-Si querés integrar Git Locker con tus propios scripts:
+If you want to integrate Git Locker with your own scripts:
 
 ```lua
 local git_locker = require('git_locker')
 
--- Obtener estado actual
+-- Get current status
 local status = git_locker.git.get_status()
 -- { is_repo = true, current_branch = 'main', is_protected = true }
 
--- Checkear si estás en branch protegida
+-- Check if you're on a protected branch
 local is_protected = git_locker.git.is_protected_branch()
 
--- Proteger/desproteger manualmente
+-- Manually protect/unprotect
 git_locker.protection.protect_buffer('main', 'strict')
 git_locker.protection.unlock_buffer()
 
--- Obtener componente para statusline custom
+-- Get component for custom statusline
 local statusline_text = git_locker.get_statusline_component()
 ```
 
-## 🎨 Ejemplos de Configuración
+## 🎨 Configuration Examples
 
-### Solo Advertencia (Sin Bloqueo)
+### Warning Only (No Locking)
 
 ```lua
 require('git_locker').setup({
   protection_level = 'warning',
   colors = {
-    warning_bg = '#3a3a00',  -- Amarillo/naranja
+    warning_bg = '#3a3a00',  -- Yellow/orange
   },
 })
 ```
 
-### Protección Agresiva
+### Aggressive Protection
 
 ```lua
 require('git_locker').setup({
   protected_branches = { 'main', 'master', 'develop', 'staging', 'production', 'release' },
   protection_level = 'strict',
-  allow_force_unlock = false,  -- Sin escape hatch
+  allow_force_unlock = false,  -- No escape hatch
   colors = {
-    protected_bg = '#8a0000',  -- Rojo muy fuerte
+    protected_bg = '#8a0000',  -- Very strong red
   },
 })
 ```
 
-### Minimalista (Solo Statusline)
+### Minimalist (Statusline Only)
 
 ```lua
 require('git_locker').setup({
   protection_level = 'warning',
   show_notifications = false,
   colors = {
-    warning_bg = 'NONE',  -- Sin cambio de color
+    warning_bg = 'NONE',  -- No color change
   },
   statusline = {
     enabled = true,
@@ -218,33 +218,33 @@ require('git_locker').setup({
 
 ## 🐛 Troubleshooting
 
-### El plugin no detecta mi repositorio git
+### The plugin doesn't detect my git repository
 
-Asegurate de que estás en un directorio con `.git/` o dentro de un repositorio git válido.
+Make sure you're in a directory with a `.git/` folder or inside a valid git repository.
 
-### Los colores no se ven bien
+### The colors don't look right
 
-Ajustá los valores en `colors.protected_bg` según tu colorscheme. Ejemplos:
-- Rojo oscuro: `#3a0000`
-- Rojo medio: `#5a0000`
-- Rojo fuerte: `#8a0000`
+Adjust the values in `colors.protected_bg` to match your colorscheme. Examples:
+- Dark red: `#3a0000`
+- Medium red: `#5a0000`
+- Strong red: `#8a0000`
 
-### Quiero desactivar temporalmente el plugin
+### I want to temporarily disable the plugin
 
 ```vim
 :let g:loaded_git_locker = 1
 ```
 
-O comentá el setup en tu `init.lua`.
+Or comment out the setup call in your `init.lua`.
 
-## 📝 Licencia
+## 📝 License
 
 MIT
 
-## 🤝 Contribuciones
+## 🤝 Contributing
 
-Este es un plugin personal, pero si encontrás bugs o querés sugerir mejoras, sos bienvenido!
+This is a personal plugin, but if you find bugs or want to suggest improvements, you're more than welcome!
 
 ---
 
-**Hecho con ❤️ para evitar commits accidentales en main** 🔒
+**Made with ❤️ to avoid accidental commits to main** 🔒

@@ -1,6 +1,64 @@
 -- Adapter to try multiple picker backends (snaks, fzf-lua) then fallback to vim.ui.select
 local M = {}
 
+-- Suppression state for noisy deprecation messages (sign_define)
+local suppression_count = 0
+local orig_notify, orig_err_writeln, orig_echo
+
+local function start_suppression()
+    if suppression_count == 0 then
+        orig_notify = vim.notify
+        orig_err_writeln = vim.api.nvim_err_writeln
+        orig_echo = vim.api.nvim_echo
+
+        vim.notify = function(msg, level, opts)
+            if type(msg) == 'string' then
+                local s = msg:lower()
+                if s:match('sign[_-]?define') or s:match('defining diagnostic signs') then
+                    return
+                end
+            end
+            return orig_notify(msg, level, opts)
+        end
+
+        vim.api.nvim_err_writeln = function(msg)
+            if type(msg) == 'string' then
+                local s = msg:lower()
+                if s:match('sign[_-]?define') or s:match('defining diagnostic signs') then
+                    return
+                end
+            end
+            return orig_err_writeln(msg)
+        end
+
+        vim.api.nvim_echo = function(msg_chunks, history, opts)
+            local s = ''
+            if type(msg_chunks) == 'string' then
+                s = msg_chunks
+            else
+                for _, v in ipairs(msg_chunks) do
+                    s = s .. tostring(v[1] or '')
+                end
+            end
+            local lower = s:lower()
+            if lower:match('sign[_-]?define') or lower:match('defining diagnostic signs') then
+                return
+            end
+            return orig_echo(msg_chunks, history, opts)
+        end
+    end
+    suppression_count = suppression_count + 1
+end
+
+local function stop_suppression()
+    suppression_count = math.max(0, suppression_count - 1)
+    if suppression_count == 0 then
+        if orig_notify then vim.notify = orig_notify end
+        if orig_err_writeln then vim.api.nvim_err_writeln = orig_err_writeln end
+        if orig_echo then vim.api.nvim_echo = orig_echo end
+    end
+end
+
 -- Utility: safe pcall wrapper for calling a function with args
 local function try_call(fn, ...)
     if type(fn) ~= 'function' then
@@ -47,10 +105,18 @@ function M.pick(opts)
     -- Ensure the callback is always scheduled on the main loop to avoid
     -- opening UI (vim.ui.input/select) from non-main contexts.
     local function safe_on_choice(choice)
+        -- restore any suppressed notifications as soon as a choice is made
+        stop_suppression()
         if opts.on_choice and type(opts.on_choice) == 'function' then
             vim.schedule(function() pcall(opts.on_choice, choice) end)
         end
     end
+
+    -- Start suppression while we invoke picker backends so deprecation
+    -- messages about sign_define don't interrupt vim.ui.input/select.
+    start_suppression()
+    -- Ensure suppression does not stay forever if backend never responds
+    pcall(vim.defer_fn, stop_suppression, 2000)
 
     -- Attempt snaks first
     local snaks = try_require('snaks')
