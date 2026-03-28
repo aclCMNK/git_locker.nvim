@@ -117,7 +117,25 @@ function M.protect_buffer(branch, level, bufnr, workdir)
     vim.api.nvim_buf_set_option(bufnr, 'readonly', true)
     vim.api.nvim_buf_set_option(bufnr, 'modifiable', false)
     local ui = require('git_locker.ui')
-    ui.apply_background(cfg.colors.protected_bg)
+    local dark_hex = (require('git_locker.config').get().protected_text_color) or '#2f2f2f'
+    local alpha = (require('git_locker.config').get().protected_text_alpha) or 0.7
+    local dark_int
+    pcall(function() dark_int = tonumber(dark_hex:gsub('#',''),16) end)
+    local fg_int, bg_int = ui.get_normal_hl()
+    bg_int = bg_int or 0
+    local blended_hex = ui.blend_colors(dark_int, bg_int, alpha)
+    ui.ensure_gitlocker_protected_highlight(blended_hex)
+
+    -- apply per-window winhighlight and save previous
+    M.buffer_state[bufnr].prev_winhigh = M.buffer_state[bufnr].prev_winhigh or {}
+    local wins = vim.fn.win_findbuf(bufnr)
+    for _, win in ipairs(wins) do
+      if pcall(vim.api.nvim_win_is_valid, win) and vim.api.nvim_win_is_valid(win) then
+        local prev = vim.api.nvim_win_get_option(win, 'winhighlight') or ''
+        M.buffer_state[bufnr].prev_winhigh[win] = prev
+        pcall(vim.api.nvim_win_set_option, win, 'winhighlight', 'Normal:GitLockerProtected')
+      end
+    end
     
     ui.notify(
       string.format(
@@ -172,7 +190,17 @@ function M.unlock_buffer(bufnr, workdir)
   
   -- Restaurar color normal
   local ui = require('git_locker.ui')
-  ui.apply_background(cfg.colors.normal_bg)
+  -- restore per-window winhighlight if we saved it
+  local prevs = M.buffer_state[bufnr] and M.buffer_state[bufnr].prev_winhigh
+  if prevs then
+    for win, prev in pairs(prevs) do
+      if pcall(vim.api.nvim_win_is_valid, win) and vim.api.nvim_win_is_valid(win) then
+        pcall(vim.api.nvim_win_set_option, win, 'winhighlight', prev or '')
+      end
+    end
+  end
+  M.buffer_state[bufnr] = M.buffer_state[bufnr] or {}
+  M.buffer_state[bufnr].prev_winhigh = nil
 end
 
 -- Verifica si el buffer especificado está protegido

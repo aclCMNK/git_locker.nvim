@@ -26,6 +26,9 @@ M.defaults = {
     warning_bg = '#3a3a00',     -- Fondo en modo warning
     normal_bg = 'NONE',         -- Fondo normal
   },
+  -- Protected text defaults (used when applying strict-level highlight)
+  protected_text_color = '#2f2f2f',
+  protected_text_alpha = 0.7,
   
   -- Comportamiento
   auto_check = true,              -- Checkear automáticamente al abrir buffers
