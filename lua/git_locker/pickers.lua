@@ -1,4 +1,4 @@
--- Adapter to try multiple picker backends (snaks, fzf-lua) then fallback to vim.ui.select
+-- Adapter to try multiple picker backends (fzf-lua family) then fallback to vim.ui.select
 local M = {}
 
 -- Suppression state for noisy deprecation messages (sign_define)
@@ -91,54 +91,32 @@ function M.pick(opts)
     -- Ensure suppression does not stay forever if backend never responds
     pcall(vim.defer_fn, stop_suppression, 2000)
 
-    -- Attempt snaks first
-    local snaks = try_require('snaks')
-    if snaks then
-        for _, fname in ipairs({ 'pick', 'select', 'picker' }) do
-            local f = snaks[fname]
-            if f then
-                -- Provide a safe opts table so backends receive the scheduled callback
-                local safe_opts = { items = opts.items, prompt = opts.prompt, on_choice = safe_on_choice }
-                local ok, _ = pcall(try_backend_func, f, safe_opts)
-                append_log('BACKEND_CALLED snaks.'..tostring(fname)..' '..os.time())
-                if ok then
-                    return true
-                end
-            end
-        end
-        -- some snaks variants expose a module function callable directly
-        if type(snaks) == 'function' then
-            local ok, _ = pcall(snaks, opts.items, { prompt = opts.prompt, on_choice = safe_on_choice })
-            append_log('BACKEND_CALLED snaks.func '..os.time())
-            if ok then return true end
-        end
-    end
-
-    -- Next try fzf-lua variants
+    -- Try fzf-family modules in order and common function names
     for _, modname in ipairs({ 'fzf-lua', 'fzf_lua', 'fzf' }) do
-        local fzf = try_require(modname)
-        if fzf then
-            -- common function names in fzf-lua like 'fzf_exec', 'run', 'fzf', 'select'
+        local ok_req, fzf = pcall(require, modname)
+        if ok_req and fzf then
             for _, fname in ipairs({ 'fzf_exec', 'run', 'fzf', 'select' }) do
                 local f = fzf[fname]
-                if f then
+                if type(f) == 'function' then
                     local safe_opts = { items = opts.items, prompt = opts.prompt, on_choice = safe_on_choice }
-                    local ok, _ = pcall(try_backend_func, f, safe_opts)
-                    append_log('BACKEND_CALLED fzf.'..tostring(fname)..' '..os.time())
-                    if ok then
+                    local p_ok, used = pcall(try_backend_func, f, safe_opts)
+                    append_log('BACKEND_CALLED fzf.' .. tostring(fname) .. ' ' .. os.time())
+                    if p_ok and used then
                         return true
                     end
                 end
             end
 
-            -- some wrappers accept a single call like fzf(opts)
+            -- some wrappers expose the module as a callable function
             if type(fzf) == 'function' then
-                local ok, _ = pcall(fzf, opts.items, { prompt = opts.prompt, on_choice = safe_on_choice })
-                append_log('BACKEND_CALLED fzf.func '..os.time())
-                if ok then return true end
+                local p_ok, _ = pcall(fzf, opts.items, { prompt = opts.prompt, on_choice = safe_on_choice })
+                append_log('BACKEND_CALLED fzf.func ' .. os.time())
+                if p_ok then return true end
             end
         end
     end
+
+    -- No other backends; fall through to vim.ui.select
 
     -- Fallback to vim.ui.select
     local ok, res = pcall(function()
