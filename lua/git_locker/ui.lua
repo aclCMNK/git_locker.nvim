@@ -75,48 +75,33 @@ function M.show_protection_menu(branch, workdir)
 	table.insert(options, '↩️ Volver a editor') -- NUEVA OPCIÓN
 	table.insert(options, '❌ Cerrar archivo')
 
-    -- Use a picker adapter that prefers snaks, then fzf-lua, then falls back to vim.ui.select
-    local pickers = nil
-    local ok_req, picker_mod = pcall(require, 'git_locker.pickers')
-    if ok_req and picker_mod and type(picker_mod.pick) == 'function' then
-        pickers = picker_mod
-    end
-
-    local function handle_choice(choice)
-        if not choice then
-            return
-        end
-
-        if choice:match('Crear nueva branch') then
-            vim.schedule(function() M.prompt_new_branch(workdir) end)
-        elseif choice:match('Cambiar a una branch') then
-            vim.schedule(function() M.prompt_switch_branch(workdir) end)
-        elseif choice:match('Desbloquear temporalmente') then
-            vim.schedule(function() M.force_unlock() end)
-        elseif choice:match('Volver a editor') then
-            -- Simplemente regresar al editor (no hacer nada)
-            return
-        elseif choice:match('Cerrar archivo') then
-            vim.schedule(function() vim.cmd('bd') end)
-        end
-    end
-
-    if pickers then
-        picker_mod.pick({ items = options, prompt = string.format('🔒 Estás en "%s" (protegida). ¿Qué querés hacer?', branch), on_choice = handle_choice })
-    else
-        vim.ui.select(
-            options,
-            {
-                prompt = string.format('🔒 Estás en "%s" (protegida). ¿Qué querés hacer?', branch),
-                format_item = function(item)
-                    return item
-                end,
-            },
-            function(choice)
-                handle_choice(choice)
+    -- Present choices using native vim.ui.select
+    vim.ui.select(
+        options,
+        {
+            prompt = string.format('🔒 Estás en "%s" (protegida). ¿Qué querés hacer?', branch),
+            format_item = function(item)
+                return item
+            end,
+        },
+        function(choice)
+            if not choice then
+                return
             end
-        )
-    end
+
+            if choice:match('Crear nueva branch') then
+                M.prompt_new_branch(workdir) -- Pasar workdir
+            elseif choice:match('Cambiar a una branch') then
+                M.prompt_switch_branch(workdir) -- Pasar workdir
+            elseif choice:match('Desbloquear temporalmente') then
+                M.force_unlock()
+            elseif choice:match('Volver a editor') then
+                return
+            elseif choice:match('Cerrar archivo') then
+                vim.cmd('bd')
+            end
+        end
+    )
 end
 
 -- Prompt para crear nueva branch
