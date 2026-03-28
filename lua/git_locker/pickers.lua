@@ -124,6 +124,7 @@ function M.pick(opts)
                 -- Provide a safe opts table so backends receive the scheduled callback
                 local safe_opts = { items = opts.items, prompt = opts.prompt, on_choice = safe_on_choice }
                 local ok, _ = pcall(try_backend_func, f, safe_opts)
+                append_log('BACKEND_CALLED snaks.'..tostring(fname)..' '..os.time())
                 if ok then
                     return true
                 end
@@ -132,6 +133,7 @@ function M.pick(opts)
         -- some snaks variants expose a module function callable directly
         if type(snaks) == 'function' then
             local ok, _ = pcall(snaks, opts.items, { prompt = opts.prompt, on_choice = safe_on_choice })
+            append_log('BACKEND_CALLED snaks.func '..os.time())
             if ok then return true end
         end
     end
@@ -146,6 +148,7 @@ function M.pick(opts)
                 if f then
                     local safe_opts = { items = opts.items, prompt = opts.prompt, on_choice = safe_on_choice }
                     local ok, _ = pcall(try_backend_func, f, safe_opts)
+                    append_log('BACKEND_CALLED fzf.'..tostring(fname)..' '..os.time())
                     if ok then
                         return true
                     end
@@ -155,6 +158,7 @@ function M.pick(opts)
             -- some wrappers accept a single call like fzf(opts)
             if type(fzf) == 'function' then
                 local ok, _ = pcall(fzf, opts.items, { prompt = opts.prompt, on_choice = safe_on_choice })
+                append_log('BACKEND_CALLED fzf.func '..os.time())
                 if ok then return true end
             end
         end
@@ -162,6 +166,7 @@ function M.pick(opts)
 
     -- Fallback to vim.ui.select
     local ok, res = pcall(function()
+        append_log('BACKEND_CALLED vim.ui.select '..os.time())
         vim.ui.select(opts.items, { prompt = opts.prompt }, function(choice)
             safe_on_choice(choice)
         end)
