@@ -3,7 +3,6 @@ local M = {}
 
 -- Suppression state for noisy deprecation messages (sign_define)
 local suppression_count = 0
-local orig_notify, orig_err_writeln
 
 local function append_log(line)
     pcall(function()
@@ -15,44 +14,20 @@ local function append_log(line)
     end)
 end
 
+-- Neutralized suppression helpers: avoid overriding global vim.* functions.
+-- We keep a suppression counter for compatibility but do not modify
+-- vim.notify / vim.api.nvim_err_writeln / vim.api.nvim_echo here.
 local function start_suppression()
-    if suppression_count == 0 then
-        orig_notify = vim.notify
-        orig_err_writeln = vim.api.nvim_err_writeln
-
-        vim.notify = function(msg, level, opts)
-            if type(msg) == 'string' then
-                local s = msg:lower()
-                if s:match('sign[_-]?define') or s:match('defining diagnostic signs') then
-                    append_log('SUPPRESSED_NOTIFY '..tostring(msg)..' '..os.time())
-                    return
-                end
-            end
-            return orig_notify(msg, level, opts)
-        end
-
-        vim.api.nvim_err_writeln = function(msg)
-            if type(msg) == 'string' then
-                local s = msg:lower()
-                if s:match('sign[_-]?define') or s:match('defining diagnostic signs') then
-                    append_log('SUPPRESSED_ERRWRITELN '..tostring(msg)..' '..os.time())
-                    return
-                end
-            end
-            return orig_err_writeln(msg)
-        end
-    end
     suppression_count = suppression_count + 1
 end
 
 local function stop_suppression()
     suppression_count = math.max(0, suppression_count - 1)
+    -- keep logging for diagnostics, but do not attempt to restore or
+    -- override any vim.* functions from here
     append_log('STOP_SUPPRESSION '..os.time())
-    if suppression_count == 0 then
-        if orig_notify then vim.notify = orig_notify end
-        if orig_err_writeln then vim.api.nvim_err_writeln = orig_err_writeln end
-    end
 end
+
 
 -- Utility: safe pcall wrapper for calling a function with args
 local function try_call(fn, ...)
@@ -100,9 +75,10 @@ function M.pick(opts)
     -- Ensure the callback is always scheduled on the main loop to avoid
     -- opening UI (vim.ui.input/select) from non-main contexts.
     local function safe_on_choice(choice)
-        append_log('SAFE_ON_CHOICE_ENTER '..tostring(choice)..' '..os.time())
-        -- restore any suppressed notifications as soon as a choice is made
+        -- ensure suppression is stopped first (no-op now), then log and
+        -- schedule the original callback on the main loop
         stop_suppression()
+        pcall(function() append_log('SAFE_ON_CHOICE_ENTER '..tostring(choice)..' '..os.time()) end)
         if opts.on_choice and type(opts.on_choice) == 'function' then
             vim.schedule(function() pcall(opts.on_choice, choice) end)
         end
