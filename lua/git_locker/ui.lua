@@ -6,49 +6,6 @@ local git = require('git_locker.git')
 local config = require('git_locker.config')
 local protection = require('git_locker.protection')
 
--- Color helpers
-local function int_to_rgb(n)
-  if not n then return nil end
-  local r = math.floor(n/65536) % 256
-  local g = math.floor(n/256) % 256
-  local b = n % 256
-  return r,g,b
-end
-
-local function rgb_to_hex(r,g,b)
-  return string.format('#%02x%02x%02x', r, g, b)
-end
-
-local function blend_colors(fg_int, bg_int, alpha)
-  alpha = alpha or 0.7
-  local fr,fg,fb = int_to_rgb(fg_int) or 255, (int_to_rgb(fg_int) and select(2, int_to_rgb(fg_int)) or 255), (int_to_rgb(fg_int) and select(3, int_to_rgb(fg_int)) or 255)
-  local br,bg,bb = int_to_rgb(bg_int) or 0, (int_to_rgb(bg_int) and select(2, int_to_rgb(bg_int)) or 0), (int_to_rgb(bg_int) and select(3, int_to_rgb(bg_int)) or 0)
-  local r = math.floor(fr*(1-alpha) + br*alpha + 0.5)
-  local g = math.floor(fg*(1-alpha) + bg*alpha + 0.5)
-  local b = math.floor(fb*(1-alpha) + bb*alpha + 0.5)
-  return rgb_to_hex(r,g,b)
-end
-
-local function get_normal_hl()
-  local ok, hl = pcall(vim.api.nvim_get_hl_by_name, 'Normal', true)
-  if ok and hl then
-    return hl.foreground, hl.background
-  end
-  local ok2, hl2 = pcall(vim.api.nvim_get_hl, 0, {name='Normal'})
-  if ok2 and hl2 then
-    return hl2.foreground, hl2.background
-  end
-  return nil, nil
-end
-
-local function ensure_gitlocker_protected_highlight(hex_color)
-  if not hex_color then return end
-  pcall(vim.cmd, string.format('highlight GitLockerProtected guifg=%s guibg=NONE', hex_color))
-end
-
-M.blend_colors = blend_colors
-M.get_normal_hl = get_normal_hl
-M.ensure_gitlocker_protected_highlight = ensure_gitlocker_protected_highlight
 
 -- Obtiene el directorio raíz del repositorio git para un buffer dado
 -- Devuelve nil si el buffer no está asociado a un archivo en un repo git
